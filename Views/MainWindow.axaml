@@ -1,0 +1,616 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TutiEditor.ViewModels"
+        xmlns:m="using:TutiEditor.Models"
+        xmlns:c="using:TutiEditor.Controls"
+        xmlns:conv="using:TutiEditor.Converters"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1300" d:DesignHeight="800"
+        x:Class="TutiEditor.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Width="1400" Height="850" MinWidth="900" MinHeight="550"
+        WindowStartupLocation="CenterScreen"
+        Title="{Binding WindowTitle}">
+
+    <Design.DataContext>
+        <vm:MainWindowViewModel/>
+    </Design.DataContext>
+
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding NewPlanCommand}"/>
+        <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenCommand}"/>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}"/>
+        <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}"/>
+        <KeyBinding Gesture="Ctrl+P" Command="{Binding ExportPdfCommand}"/>
+    </Window.KeyBindings>
+
+    <Window.Styles>
+        <Style Selector="TextBlock.h">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Margin" Value="0,12,0,2"/>
+        </Style>
+        <Style Selector="TextBlock.lbl">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#607D8B"/>
+            <Setter Property="Margin" Value="0,4,0,1"/>
+        </Style>
+        <Style Selector="NumericUpDown">
+            <Setter Property="FormatString" Value="0.00"/>
+            <Setter Property="Increment" Value="0.1"/>
+            <Setter Property="Minimum" Value="-10000"/>
+            <Setter Property="Maximum" Value="10000"/>
+        </Style>
+        <Style Selector="Button.catalog">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+        </Style>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="#F7F8FA"/>
+            <Setter Property="BorderBrush" Value="#DDE1E6"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- Menu -->
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="_Arquivo">
+                <MenuItem Header="_Novo projeto..." InputGesture="Ctrl+N" Command="{Binding NewPlanCommand}"/>
+                <MenuItem Header="_Abrir..." InputGesture="Ctrl+O" Command="{Binding OpenCommand}"/>
+                <Separator/>
+                <MenuItem Header="_Salvar" InputGesture="Ctrl+S" Command="{Binding SaveCommand}" IsEnabled="{Binding HasPlan}"/>
+                <MenuItem Header="Salvar _como..." InputGesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}" IsEnabled="{Binding HasPlan}"/>
+                <Separator/>
+                <MenuItem Header="_Exportar PDF (imprimir)..." InputGesture="Ctrl+P" Command="{Binding ExportPdfCommand}" IsEnabled="{Binding HasPlan}"/>
+                <Separator/>
+                <MenuItem Header="Salvamento automático" ToggleType="CheckBox"
+                          IsChecked="{Binding AutoSaveEnabled, Mode=TwoWay}"/>
+                <MenuItem Header="Recuperar salvamento automático..." Command="{Binding RecoverAutoSaveCommand}"/>
+                <Separator/>
+                <MenuItem Header="Sai_r" Click="OnExit"/>
+            </MenuItem>
+            <MenuItem Header="_Editar" IsEnabled="{Binding HasPlan}">
+                <MenuItem Header="Adicionar área">
+                    <MenuItem Header="Retângulo" Command="{Binding AddAreaCommand}" CommandParameter="Retangulo"/>
+                    <MenuItem Header="Em L" Command="{Binding AddAreaCommand}" CommandParameter="L"/>
+                    <MenuItem Header="Com canto chanfrado" Command="{Binding AddAreaCommand}" CommandParameter="Chanfro"/>
+                    <MenuItem Header="Triângulo" Command="{Binding AddAreaCommand}" CommandParameter="Triangulo"/>
+                </MenuItem>
+                <MenuItem Header="Duplicar seleção" InputGesture="Ctrl+D" Command="{Binding DuplicateSelectedCommand}"/>
+                <MenuItem Header="Girar objeto 90°" InputGesture="R" Command="{Binding RotateSelectedCommand}"/>
+                <MenuItem Header="Excluir seleção" InputGesture="Delete" Command="{Binding DeleteSelectedCommand}"/>
+                <Separator/>
+                <MenuItem Header="Para cima" InputGesture="PageUp" Command="{Binding BringForwardCommand}"/>
+                <MenuItem Header="Para baixo" InputGesture="PageDown" Command="{Binding SendBackwardCommand}"/>
+                <MenuItem Header="Trazer para o topo" InputGesture="Ctrl+PageUp" Command="{Binding BringToFrontCommand}"/>
+                <MenuItem Header="Enviar para o fundo" InputGesture="Ctrl+PageDown" Command="{Binding SendToBackCommand}"/>
+            </MenuItem>
+            <MenuItem Header="E_xibir">
+                <MenuItem Header="Mostrar grade" ToggleType="CheckBox" IsChecked="{Binding ShowGrid, Mode=TwoWay}"/>
+                <MenuItem Header="Mostrar cotas" ToggleType="CheckBox" IsChecked="{Binding ShowDimensions, Mode=TwoWay}"/>
+                <MenuItem Header="Encaixar na grade (5 cm)" ToggleType="CheckBox" IsChecked="{Binding SnapToGrid, Mode=TwoWay}"/>
+                <MenuItem Header="Magnetismo (alinhar a paredes e objetos)" InputGesture="M" ToggleType="CheckBox" IsChecked="{Binding Magnetism, Mode=TwoWay}"/>
+                <Separator/>
+                <MenuItem Header="Quadro de esquadrias..." Command="{Binding ShowScheduleCommand}" IsEnabled="{Binding HasPlan}"/>
+                <Separator/>
+                <MenuItem Header="Ajustar à janela" Click="OnFit"/>
+                <MenuItem Header="Aumentar zoom" Click="OnZoomIn"/>
+                <MenuItem Header="Diminuir zoom" Click="OnZoomOut"/>
+            </MenuItem>
+        </Menu>
+
+        <!-- Barra de status -->
+        <Border DockPanel.Dock="Bottom" Classes="panel" BorderThickness="0,1,0,0" Padding="8,4">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                    <CheckBox Content="Magnetismo" IsChecked="{Binding Magnetism}"/>
+                    <Border Width="1" Background="#CCC" Margin="6,2"/>
+                    <CheckBox Content="Salvar automaticamente a cada" IsChecked="{Binding AutoSaveEnabled}"/>
+                    <NumericUpDown Value="{Binding AutoSaveIntervalMinutes}" Minimum="0.25" Maximum="120"
+                                   Increment="1" FormatString="0.##" Width="110" VerticalAlignment="Center"/>
+                    <TextBlock Text="min" VerticalAlignment="Center"/>
+                    <Border Width="1" Background="#CCC" Margin="6,2"/>
+                    <TextBlock Text="{Binding #Canvas.Zoom, StringFormat='Zoom {0:P0}'}" VerticalAlignment="Center"/>
+                    <Button Content="Ajustar" Click="OnFit" Padding="8,2"/>
+                </StackPanel>
+                <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Painel esquerdo: áreas, objetos e catálogo -->
+        <Border DockPanel.Dock="Left" Width="260" Classes="panel" BorderThickness="0,0,1,0" IsEnabled="{Binding HasPlan}">
+            <ScrollViewer>
+                <StackPanel Margin="10">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="+ Área ▾" Classes="accent">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem Header="Retângulo" Command="{Binding AddAreaCommand}" CommandParameter="Retangulo"/>
+                                    <MenuItem Header="Em L" Command="{Binding AddAreaCommand}" CommandParameter="L"/>
+                                    <MenuItem Header="Com canto chanfrado" Command="{Binding AddAreaCommand}" CommandParameter="Chanfro"/>
+                                    <MenuItem Header="Triângulo" Command="{Binding AddAreaCommand}" CommandParameter="Triangulo"/>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <TextBlock Classes="h" Text="Áreas" Margin="0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ListBox ItemsSource="{Binding Plan.Areas}" SelectedItem="{Binding SelectedArea}"
+                             MaxHeight="220" Margin="0,6,0,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:Area">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Border Width="12" Height="12" CornerRadius="2" BorderBrush="#999" BorderThickness="1"
+                                            Background="{Binding Color, Converter={x:Static conv:HexToBrushConverter.Instance}}"/>
+                                    <TextBlock Text="{Binding Name}"/>
+                                    <TextBlock Text="{Binding UsefulArea, StringFormat='{}{0:0.00} m²'}" Foreground="Gray"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock Classes="h" Text="Objetos na planta"/>
+                    <ListBox ItemsSource="{Binding Plan.Furniture}" SelectedItem="{Binding SelectedFurniture}" MaxHeight="220">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:FurnitureItem">
+                                <TextBlock Text="{Binding DisplayName}"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock Classes="h" Text="Adicionar objeto"/>
+                    <TextBlock Text="É colocado no centro da área selecionada (ou do terreno)."
+                               TextWrapping="Wrap" FontSize="11" Foreground="Gray"/>
+                    <ItemsControl ItemsSource="{Binding FurnitureCategories}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="m:FurnitureCategory">
+                                <StackPanel>
+                                    <TextBlock Classes="lbl" Text="{Binding Name}" Margin="0,8,0,3"/>
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="m:FurnitureInfo">
+                                                <Button Classes="catalog" Content="{Binding Label}"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddFurnitureCommand}"
+                                                        CommandParameter="{Binding Type}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Painel direito: propriedades -->
+        <Border DockPanel.Dock="Right" Width="300" Classes="panel" BorderThickness="1,0,0,0" IsEnabled="{Binding HasPlan}">
+            <ScrollViewer>
+                <ContentControl Margin="12" Content="{Binding PropertiesTarget}">
+                    <ContentControl.DataTemplates>
+
+                        <!-- Projeto / terreno -->
+                        <DataTemplate DataType="m:FloorPlan" x:DataType="m:FloorPlan">
+                            <StackPanel>
+                                <TextBlock Classes="h" Text="Projeto" Margin="0,0,0,2"/>
+                                <TextBlock Classes="lbl" Text="Nome"/>
+                                <TextBox Text="{Binding Name}"/>
+                                <TextBlock Classes="h" Text="Terreno"/>
+                                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto">
+                                    <TextBlock Classes="lbl" Text="Largura (m)"/>
+                                    <NumericUpDown Grid.Row="1" Value="{Binding LandWidth}" Minimum="1" Increment="0.5"/>
+                                    <TextBlock Classes="lbl" Grid.Column="2" Text="Profundidade (m)"/>
+                                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding LandDepth}" Minimum="1" Increment="0.5"/>
+                                </Grid>
+                                <TextBlock Margin="0,10,0,0" Text="{Binding UsefulArea, StringFormat='Área útil total: {0:0.00} m²'}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding BuiltArea, StringFormat='Soma pelos eixos das paredes: {0:0.00} m²'}" TextWrapping="Wrap" FontSize="12" Foreground="Gray"/>
+
+                                <TextBlock Classes="h" Text="Espessuras padrão (m)"/>
+                                <Grid ColumnDefinitions="*,6,*,6,*" RowDefinitions="Auto,Auto">
+                                    <TextBlock Classes="lbl" Text="Parede ext."/>
+                                    <NumericUpDown Grid.Row="1" Value="{Binding ExternalWallThickness}" Minimum="0.03" Maximum="1" Increment="0.05" ShowButtonSpinner="False"/>
+                                    <TextBlock Classes="lbl" Grid.Column="2" Text="Parede int."/>
+                                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding InternalWallThickness}" Minimum="0.03" Maximum="1" Increment="0.05" ShowButtonSpinner="False"/>
+                                    <TextBlock Classes="lbl" Grid.Column="4" Text="Muro"/>
+                                    <NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding FenceThickness}" Minimum="0.03" Maximum="1" Increment="0.05" ShowButtonSpinner="False"/>
+                                </Grid>
+                                <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="Parede interna é a que encosta em outro cômodo. Paredes e muros na divisa do terreno ficam inteiros dentro do lote."/>
+
+                                <TextBlock Classes="h" Text="Norte"/>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="° (horário a partir do topo)" VerticalAlignment="Center" Margin="6,0,0,0" FontSize="12"/>
+                                    <NumericUpDown Value="{Binding NorthAngle}" Minimum="-360" Maximum="360" Increment="15" FormatString="0"/>
+                                </DockPanel>
+
+                                <TextBlock Classes="h" Text="Carimbo (folha impressa)"/>
+                                <TextBlock Classes="lbl" Text="Endereço"/>
+                                <TextBox Text="{Binding Address}"/>
+                                <TextBlock Classes="lbl" Text="Proprietário"/>
+                                <TextBox Text="{Binding Owner}"/>
+                                <TextBlock Classes="lbl" Text="Responsável técnico"/>
+                                <TextBox Text="{Binding Author}"/>
+                                <TextBlock Classes="lbl" Text="Registro (CAU / CREA)"/>
+                                <TextBox Text="{Binding AuthorRegistration}"/>
+                                <Button Content="Exportar PDF..." Margin="0,10,0,0" Classes="accent"
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportPdfCommand}"/>
+                                <TextBlock Classes="h" Text="Como usar"/>
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#546E7A"
+                                           Text="• Clique para selecionar; arraste para mover.&#x0a;• Área selecionada: arraste os vértices (quadradinhos) ou os lados para mudar a forma; puxe o ponto do meio de um lado para criar um vértice; duplo clique num vértice o remove. Os números indicam os lados.&#x0a;• Objeto selecionado: quadradinho no canto redimensiona.&#x0a;• Portas, janelas e vãos: adicione pelo lado da área (painel à direita) e arraste ao longo da parede. Códigos (P1, J1…) e o quadro de esquadrias são gerados automaticamente.&#x0a;• Mover uma área leva junto os objetos dentro dela.&#x0a;• Magnetismo (tecla M): áreas alinham com as outras áreas e objetos encostam nas paredes; guias rosa mostram o alinhamento. Segure Shift para ignorar.&#x0a;• Roda do mouse: zoom. Arrastar o fundo ou botão direito: mover a vista.&#x0a;• Teclas: Del exclui, R gira, Ctrl+D duplica, PageUp/PageDown sobem/descem a camada, setas ajustam 5 cm, Esc limpa a seleção."/>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <!-- Área -->
+                        <DataTemplate DataType="m:Area" x:DataType="m:Area">
+                            <StackPanel>
+                                <TextBlock Classes="h" Text="Área" Margin="0,0,0,2"/>
+                                <TextBlock Classes="lbl" Text="Nome"/>
+                                <TextBox Text="{Binding Name}"/>
+                                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto">
+                                    <TextBlock Classes="lbl" Text="X (m)"/>
+                                    <NumericUpDown Grid.Row="1" Value="{Binding X}" Minimum="0"/>
+                                    <TextBlock Classes="lbl" Grid.Column="2" Text="Y (m)"/>
+                                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding Y}" Minimum="0"/>
+                                </Grid>
+                                <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Text="Canto superior esquerdo da forma. Alterar move a área inteira."/>
+                                <TextBlock Margin="0,6,0,0" Text="{Binding UsefulArea, StringFormat='Área útil: {0:0.00} m²'}" FontWeight="SemiBold"/>
+                                <TextBlock FontSize="12" Foreground="Gray" IsVisible="{Binding IsRectangle}">
+                                    <Run Text="Livre (face a face):"/>
+                                    <Run Text="{Binding ClearWidth, StringFormat='{}{0:0.00}', Mode=OneWay}"/>
+                                    <Run Text="×"/>
+                                    <Run Text="{Binding ClearHeight, StringFormat='{}{0:0.00}', Mode=OneWay}"/>
+                                </TextBlock>
+                                <TextBlock FontSize="12" Foreground="Gray" Text="{Binding AreaSize, StringFormat='Pelos eixos das paredes: {0:0.00} m²'}"/>
+                                <TextBlock FontSize="12" Foreground="Gray" Text="{Binding InscribedDiameter, StringFormat='Maior círculo inscrito: Ø {0:0.00} m'}"
+                                           ToolTip.Tip="Diâmetro do maior círculo que cabe entre as faces internas. Os códigos de obras costumam usar esse critério para a dimensão mínima de cômodos de forma irregular."/>
+                                <TextBlock FontSize="12" Foreground="Gray">
+                                    <Run Text="{Binding ShapeDescription, Mode=OneWay}"/>
+                                    <Run Text="· perímetro"/>
+                                    <Run Text="{Binding Perimeter, StringFormat='{}{0:0.00} m', Mode=OneWay}"/>
+                                </TextBlock>
+
+                                <TextBlock Classes="h" Text="Lados e vértices"/>
+                                <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="Cada lado começa no seu vértice (X, Y) e vai até o vértice do lado seguinte; os números aparecem na planta. Na planta: arraste vértices e lados; puxe o ponto do meio de um lado (ou dê duplo clique nele) para criar um vértice; duplo clique num vértice o remove. Espessura vazia = padrão do projeto (externa ou interna é detectada automaticamente)."/>
+                                <ItemsControl ItemsSource="{Binding Sides}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="m:AreaSide">
+                                            <Border BorderBrush="#DDE1E6" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,6" Background="White">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right" Content="✕" Padding="7,1" Margin="4,0,0,0"
+                                                                ToolTip.Tip="Remover o vértice inicial deste lado (une-o ao lado anterior)"
+                                                                IsEnabled="{Binding Owner.CanRemoveVertex}"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveVertexCommand}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button DockPanel.Dock="Right" Content="Dividir" Padding="7,1"
+                                                                ToolTip.Tip="Criar um vértice no meio deste lado"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SplitSideCommand}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                    <Grid ColumnDefinitions="Auto,4,*,8,Auto,4,*" Margin="0,4,0,0">
+                                                        <TextBlock Text="X" VerticalAlignment="Center" FontSize="12" Foreground="#607D8B"/>
+                                                        <NumericUpDown Grid.Column="2" Value="{Binding X}" Minimum="0" ShowButtonSpinner="False"/>
+                                                        <TextBlock Grid.Column="4" Text="Y" VerticalAlignment="Center" FontSize="12" Foreground="#607D8B"/>
+                                                        <NumericUpDown Grid.Column="6" Value="{Binding Y}" Minimum="0" ShowButtonSpinner="False"/>
+                                                    </Grid>
+                                                    <Grid ColumnDefinitions="*,6,80" Margin="0,4,0,0">
+                                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static m:EnumLists.WallTypes}" SelectedItem="{Binding Type}"/>
+                                                        <NumericUpDown Grid.Column="2" Value="{Binding Thickness}" Minimum="0.03" Maximum="1" Increment="0.05"
+                                                                       Watermark="auto" ShowButtonSpinner="False" ToolTip.Tip="Espessura própria (m). Vazio = padrão do projeto."/>
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding WallInfo}" FontSize="11" Foreground="Gray" Margin="0,2,0,0"/>
+                                                    <UniformGrid Columns="3" Margin="0,4,0,0">
+                                                        <Button Content="+ Porta" HorizontalAlignment="Stretch" Margin="0,0,3,0" Padding="4,2" FontSize="12"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddDoorCommand}" CommandParameter="{Binding}"/>
+                                                        <Button Content="+ Janela" HorizontalAlignment="Stretch" Margin="0,0,3,0" Padding="4,2" FontSize="12"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddWindowCommand}" CommandParameter="{Binding}"/>
+                                                        <Button Content="+ Vão" HorizontalAlignment="Stretch" Padding="4,2" FontSize="12"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddPassageCommand}" CommandParameter="{Binding}"/>
+                                                    </UniformGrid>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Classes="h" Text="Cor do piso"/>
+                                <ItemsControl ItemsSource="{x:Static vm:MainWindowViewModel.ColorPresets}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Button Width="24" Height="24" Margin="0,0,4,4" Padding="0"
+                                                    BorderBrush="#90A4AE" BorderThickness="1"
+                                                    Background="{Binding Converter={x:Static conv:HexToBrushConverter.Instance}}"
+                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SetAreaColorCommand}"
+                                                    CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Classes="h" Text="Portas"/>
+                                <ItemsControl ItemsSource="{Binding Doors}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="m:Door">
+                                            <DockPanel Margin="0,0,0,4">
+                                                <Button DockPanel.Dock="Right" Content="✕" Padding="8,2" Margin="4,0,0,0"
+                                                        ToolTip.Tip="Remover porta"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveDoorCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button DockPanel.Dock="Right" Content="Editar" Padding="8,2"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectItemCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Classes="h" Text="Janelas"/>
+                                <ItemsControl ItemsSource="{Binding Windows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="m:WallWindow">
+                                            <DockPanel Margin="0,0,0,4">
+                                                <Button DockPanel.Dock="Right" Content="✕" Padding="8,2" Margin="4,0,0,0"
+                                                        ToolTip.Tip="Remover janela"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveWindowCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button DockPanel.Dock="Right" Content="Editar" Padding="8,2"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectItemCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Classes="h" Text="Vãos livres (sem porta)"/>
+                                <ItemsControl ItemsSource="{Binding Passages}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="m:Passage">
+                                            <DockPanel Margin="0,0,0,4">
+                                                <Button DockPanel.Dock="Right" Content="✕" Padding="8,2" Margin="4,0,0,0"
+                                                        ToolTip.Tip="Remover vão"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemovePassageCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button DockPanel.Dock="Right" Content="Editar" Padding="8,2"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectItemCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Classes="h" Text="Camada"/>
+                                <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,4"
+                                           Text="Define o que fica por cima quando itens se sobrepõem (ex.: notebook sobre a mesa)."/>
+                                <UniformGrid Columns="2">
+                                    <Button Content="▲ Para cima" HorizontalAlignment="Stretch" Margin="0,0,4,4" ToolTip.Tip="PageUp"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).BringForwardCommand}"/>
+                                    <Button Content="▼ Para baixo" HorizontalAlignment="Stretch" Margin="0,0,0,4" ToolTip.Tip="PageDown"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendBackwardCommand}"/>
+                                    <Button Content="⤒ Topo" HorizontalAlignment="Stretch" Margin="0,0,4,4" ToolTip.Tip="Ctrl+PageUp"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).BringToFrontCommand}"/>
+                                    <Button Content="⤓ Fundo" HorizontalAlignment="Stretch" Margin="0,0,0,4" ToolTip.Tip="Ctrl+PageDown"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendToBackCommand}"/>
+                                </UniformGrid>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+                                    <Button Content="Duplicar" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DuplicateSelectedCommand}"/>
+                                    <Button Content="Excluir área" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteSelectedCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <!-- Porta -->
+                        <DataTemplate DataType="m:Door" x:DataType="m:Door">
+                            <StackPanel>
+                                <TextBlock Classes="h" Text="Porta" Margin="0,0,0,2"/>
+                                <TextBlock Classes="lbl" Text="Lado da área"/>
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Host.Sides}" SelectedIndex="{Binding SideIndex}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:AreaSide">
+                                            <TextBlock Text="{Binding Title}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto">
+                                    <TextBlock Classes="lbl" Text="Posição na parede (m)"/>
+                                    <NumericUpDown Grid.Row="1" Value="{Binding Position}" Minimum="0"/>
+                                    <TextBlock Classes="lbl" Grid.Column="2" Text="Largura (m)"/>
+                                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding Width}" Minimum="0.3" Maximum="10"/>
+                                </Grid>
+                                <TextBlock Classes="lbl" Text="Altura (m)"/>
+                                <NumericUpDown Value="{Binding Height}" Minimum="1" Maximum="5" HorizontalAlignment="Left" Width="140"/>
+                                <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="A posição é medida a partir do vértice inicial do lado (com a área selecionada, os números dos lados aparecem na planta)."/>
+
+                                <TextBlock Classes="h" Text="Abertura"/>
+                                <RadioButton GroupName="dir" Content="Abre para dentro" IsChecked="{Binding OpensInward}"/>
+                                <RadioButton GroupName="dir" Content="Abre para fora" IsChecked="{Binding OpensOutward}"/>
+                                <TextBlock Classes="h" Text="Dobradiça"/>
+                                <RadioButton GroupName="hinge" Content="No início do lado (vértice inicial)" IsChecked="{Binding HingeAtStart}"/>
+                                <RadioButton GroupName="hinge" Content="No fim do lado" IsChecked="{Binding HingeAtEnd}"/>
+
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+                                    <Button Content="← Voltar à área" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectParentAreaCommand}"/>
+                                    <Button Content="Excluir porta" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteSelectedCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <!-- Janela -->
+                        <DataTemplate DataType="m:WallWindow" x:DataType="m:WallWindow">
+                            <StackPanel>
+                                <TextBlock Classes="h" Text="Janela" Margin="0,0,0,2"/>
+                                <TextBlock Classes="lbl" Text="Lado da área"/>
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Host.Sides}" SelectedIndex="{Binding SideIndex}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:AreaSide">
+                                            <TextBlock Text="{Binding Title}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock Classes="lbl" Text="Tipo"/>
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static m:EnumLists.WindowTypes}" SelectedItem="{Binding Type}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:WindowType">
+                                            <TextBlock Text="{Binding Converter={x:Static conv:EnumLabelConverter.Instance}}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                                    <TextBlock Classes="lbl" Text="Posição na parede (m)"/>
+                                    <NumericUpDown Grid.Row="1" Value="{Binding Position}" Minimum="0"/>
+                                    <TextBlock Classes="lbl" Grid.Column="2" Text="Largura (m)"/>
+                                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding Width}" Minimum="0.2" Maximum="20"/>
+                                    <TextBlock Classes="lbl" Grid.Row="2" Text="Altura (m)"/>
+                                    <NumericUpDown Grid.Row="3" Value="{Binding Height}" Minimum="0.1" Maximum="5"/>
+                                    <TextBlock Classes="lbl" Grid.Row="2" Grid.Column="2" Text="Peitoril (m)"/>
+                                    <NumericUpDown Grid.Row="3" Grid.Column="2" Value="{Binding SillHeight}" Minimum="0" Maximum="5"/>
+                                </Grid>
+                                <TextBlock Margin="0,8,0,0" Text="{Binding Annotation, StringFormat='Anotação na planta: {0}'}"/>
+                                <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="Peitoril é a altura do piso até a base da janela. Com peitoril a partir de 1,50 m (acima do plano de corte) a janela é desenhada tracejada."/>
+                                <TextBlock FontSize="11" Foreground="#0277BD" Margin="0,4,0,0" IsVisible="{Binding IsHigh}"
+                                           Text="Janela alta: desenhada tracejada."/>
+
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+                                    <Button Content="← Voltar à área" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectParentAreaCommand}"/>
+                                    <Button Content="Excluir janela" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteSelectedCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <!-- Vão livre -->
+                        <DataTemplate DataType="m:Passage" x:DataType="m:Passage">
+                            <StackPanel>
+                                <TextBlock Classes="h" Text="Vão livre (sem porta)" Margin="0,0,0,2"/>
+                                <TextBlock Classes="lbl" Text="Lado da área"/>
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Host.Sides}" SelectedIndex="{Binding SideIndex}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:AreaSide">
+                                            <TextBlock Text="{Binding Title}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto">
+                                    <TextBlock Classes="lbl" Text="Posição na parede (m)"/>
+                                    <NumericUpDown Grid.Row="1" Value="{Binding Position}" Minimum="0"/>
+                                    <TextBlock Classes="lbl" Grid.Column="2" Text="Largura (m)"/>
+                                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding Width}" Minimum="0.3" Maximum="20"/>
+                                </Grid>
+                                <TextBlock Classes="lbl" Text="Altura até a verga (m)"/>
+                                <NumericUpDown Value="{Binding Height}" Minimum="1" Maximum="5" HorizontalAlignment="Left" Width="140"/>
+                                <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="Abertura na parede sem porta. Corta também a parede da área vizinha encostada. A verga é desenhada tracejada e o vão não entra no quadro de esquadrias. Para um lado inteiro sem parede, use o tipo &quot;Aberto&quot; nos dois cômodos."/>
+
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+                                    <Button Content="← Voltar à área" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectParentAreaCommand}"/>
+                                    <Button Content="Excluir vão" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteSelectedCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <!-- Objeto -->
+                        <DataTemplate DataType="m:FurnitureItem" x:DataType="m:FurnitureItem">
+                            <StackPanel>
+                                <TextBlock Classes="h" Text="Objeto" Margin="0,0,0,2"/>
+                                <TextBlock Classes="lbl" Text="Tipo"/>
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static m:EnumLists.FurnitureTypes}" SelectedItem="{Binding Type}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:FurnitureType">
+                                            <TextBlock Text="{Binding Converter={x:Static conv:EnumLabelConverter.Instance}}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock Classes="lbl" Text="Rótulo (opcional, aparece na planta)"/>
+                                <TextBox Text="{Binding Label}"/>
+                                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                                    <TextBlock Classes="lbl" Text="X (m)"/>
+                                    <NumericUpDown Grid.Row="1" Value="{Binding X}"/>
+                                    <TextBlock Classes="lbl" Grid.Column="2" Text="Y (m)"/>
+                                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding Y}"/>
+                                    <TextBlock Classes="lbl" Grid.Row="2" Text="Largura (m)"/>
+                                    <NumericUpDown Grid.Row="3" Value="{Binding Width}" Minimum="0.1"/>
+                                    <TextBlock Classes="lbl" Grid.Row="2" Grid.Column="2" Text="Profundidade (m)"/>
+                                    <NumericUpDown Grid.Row="3" Grid.Column="2" Value="{Binding Height}" Minimum="0.1"/>
+                                    <TextBlock Classes="lbl" Grid.Row="4" Text="Rotação (°)"/>
+                                    <NumericUpDown Grid.Row="5" Value="{Binding Rotation}" Minimum="0" Maximum="359" Increment="15" FormatString="0"/>
+                                </Grid>
+                                <TextBlock Classes="h" Text="Camada"/>
+                                <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,4"
+                                           Text="Define o que fica por cima quando itens se sobrepõem (ex.: notebook sobre a mesa)."/>
+                                <UniformGrid Columns="2">
+                                    <Button Content="▲ Para cima" HorizontalAlignment="Stretch" Margin="0,0,4,4" ToolTip.Tip="PageUp"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).BringForwardCommand}"/>
+                                    <Button Content="▼ Para baixo" HorizontalAlignment="Stretch" Margin="0,0,0,4" ToolTip.Tip="PageDown"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendBackwardCommand}"/>
+                                    <Button Content="⤒ Topo" HorizontalAlignment="Stretch" Margin="0,0,4,4" ToolTip.Tip="Ctrl+PageUp"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).BringToFrontCommand}"/>
+                                    <Button Content="⤓ Fundo" HorizontalAlignment="Stretch" Margin="0,0,0,4" ToolTip.Tip="Ctrl+PageDown"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendToBackCommand}"/>
+                                </UniformGrid>
+                                <WrapPanel Margin="0,14,0,0">
+                                    <Button Content="Girar 90°" Margin="0,0,6,6" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RotateSelectedCommand}"/>
+                                    <Button Content="Tamanho padrão" Margin="0,0,6,6" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetFurnitureSizeCommand}" CommandParameter="{Binding}"/>
+                                    <Button Content="Duplicar" Margin="0,0,6,6" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DuplicateSelectedCommand}"/>
+                                    <Button Content="Excluir" Margin="0,0,6,6" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteSelectedCommand}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ContentControl.DataTemplates>
+                </ContentControl>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Área de desenho -->
+        <Grid>
+            <c:FloorPlanCanvas x:Name="Canvas"
+                               Plan="{Binding Plan}"
+                               SelectedItem="{Binding SelectedItem}"
+                               ShowGrid="{Binding ShowGrid}"
+                               SnapToGrid="{Binding SnapToGrid}"
+                               Magnetism="{Binding Magnetism}"
+                               ShowDimensions="{Binding ShowDimensions}">
+                <c:FloorPlanCanvas.KeyBindings>
+                    <KeyBinding Gesture="Delete" Command="{Binding DeleteSelectedCommand}"/>
+                    <KeyBinding Gesture="R" Command="{Binding RotateSelectedCommand}"/>
+                    <KeyBinding Gesture="Ctrl+D" Command="{Binding DuplicateSelectedCommand}"/>
+                    <KeyBinding Gesture="Escape" Command="{Binding ClearSelectionCommand}"/>
+                    <KeyBinding Gesture="M" Command="{Binding ToggleMagnetismCommand}"/>
+                    <KeyBinding Gesture="PageUp" Command="{Binding BringForwardCommand}"/>
+                    <KeyBinding Gesture="PageDown" Command="{Binding SendBackwardCommand}"/>
+                    <KeyBinding Gesture="Ctrl+PageUp" Command="{Binding BringToFrontCommand}"/>
+                    <KeyBinding Gesture="Ctrl+PageDown" Command="{Binding SendToBackCommand}"/>
+                    <KeyBinding Gesture="Left" Command="{Binding NudgeCommand}" CommandParameter="Left"/>
+                    <KeyBinding Gesture="Right" Command="{Binding NudgeCommand}" CommandParameter="Right"/>
+                    <KeyBinding Gesture="Up" Command="{Binding NudgeCommand}" CommandParameter="Up"/>
+                    <KeyBinding Gesture="Down" Command="{Binding NudgeCommand}" CommandParameter="Down"/>
+                </c:FloorPlanCanvas.KeyBindings>
+            </c:FloorPlanCanvas>
+
+            <StackPanel IsVisible="{Binding !HasPlan}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                <TextBlock Text="Editor de Planta Baixa" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock Text="Crie um novo projeto informando o tamanho do terreno, ou abra um existente."
+                           Foreground="Gray" HorizontalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                    <Button Content="Novo projeto" Classes="accent" Command="{Binding NewPlanCommand}"/>
+                    <Button Content="Abrir..." Command="{Binding OpenCommand}"/>
+                    <Button Content="Recuperar salvamento automático..." Command="{Binding RecoverAutoSaveCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>

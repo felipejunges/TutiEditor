@@ -1,0 +1,594 @@
+{
+  "version": 2,
+  "name": "Casa exemplo",
+  "landWidth": 12,
+  "landDepth": 25,
+  "areas": [
+    {
+      "id": "3264d09a-4a93-4ec8-a0f3-1ca0cf86a21d",
+      "name": "Sala",
+      "color": "#FFF3E0",
+      "sides": [
+        {
+          "x": 0.5,
+          "y": 6,
+          "type": "Parede"
+        },
+        {
+          "x": 6.5,
+          "y": 6,
+          "type": "Parede"
+        },
+        {
+          "x": 6.5,
+          "y": 11,
+          "type": "Parede"
+        },
+        {
+          "x": 0.5,
+          "y": 11,
+          "type": "Parede"
+        }
+      ],
+      "doors": [
+        {
+          "id": "14fee5df-f619-4ea0-8c87-97c1d41a9e20",
+          "position": 2.6,
+          "width": 0.9,
+          "opensInward": true,
+          "hingeAtStart": false,
+          "sideIndex": 2
+        },
+        {
+          "id": "09816955-f0f7-4158-99bc-256ae104b8b8",
+          "position": 1,
+          "width": 0.8,
+          "opensInward": false,
+          "hingeAtStart": true,
+          "sideIndex": 1
+        }
+      ],
+      "windows": [
+        {
+          "id": "b4db596b-2677-4ef0-8455-c2409fb351d2",
+          "position": 2.0,
+          "width": 1.5,
+          "height": 1.2,
+          "sillHeight": 1.0,
+          "type": "Correr",
+          "sideIndex": 3
+        },
+        {
+          "id": "c6c7b27f-47b5-4e5d-8362-279a5ce0c28f",
+          "position": 3.5,
+          "width": 1.2,
+          "height": 1.0,
+          "sillHeight": 1.1,
+          "type": "Abrir",
+          "sideIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "ebc1ae6f-c974-49e0-90d9-6418dabb307e",
+      "name": "Cozinha",
+      "color": "#E3F2FD",
+      "sides": [
+        {
+          "x": 6.5,
+          "y": 6,
+          "type": "Parede"
+        },
+        {
+          "x": 11.5,
+          "y": 6,
+          "type": "Parede"
+        },
+        {
+          "x": 11.5,
+          "y": 9,
+          "type": "Parede"
+        },
+        {
+          "x": 10.5,
+          "y": 10,
+          "type": "Parede"
+        },
+        {
+          "x": 6.5,
+          "y": 10,
+          "type": "Parede"
+        }
+      ],
+      "doors": [
+        {
+          "id": "39433a38-8166-48b0-9d20-eaaf27ad00de",
+          "position": 0.7,
+          "width": 0.8,
+          "opensInward": true,
+          "hingeAtStart": true,
+          "sideIndex": 4
+        }
+      ],
+      "windows": [
+        {
+          "id": "a0b5a4eb-bfed-4842-a549-9d018fee83b0",
+          "position": 1.0,
+          "width": 1.2,
+          "height": 1.0,
+          "sillHeight": 1.1,
+          "type": "Correr",
+          "sideIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "d83d83ca-ed78-40a0-a74f-a39815047d9c",
+      "name": "Quarto",
+      "color": "#F3E5F5",
+      "sides": [
+        {
+          "x": 0.5,
+          "y": 11,
+          "type": "Parede"
+        },
+        {
+          "x": 4.5,
+          "y": 11,
+          "type": "Parede"
+        },
+        {
+          "x": 4.5,
+          "y": 15,
+          "type": "Parede"
+        },
+        {
+          "x": 0.5,
+          "y": 15,
+          "type": "Parede"
+        }
+      ],
+      "doors": [
+        {
+          "id": "09ecbdb6-da86-42ea-99dd-664dd9a77c27",
+          "position": 2.8,
+          "width": 0.8,
+          "opensInward": true,
+          "hingeAtStart": true,
+          "sideIndex": 0
+        }
+      ],
+      "windows": [
+        {
+          "id": "e389ddda-0c8d-4374-9e0f-fc4d513cae0d",
+          "position": 1.3,
+          "width": 1.5,
+          "height": 1.2,
+          "sillHeight": 1.0,
+          "type": "Correr",
+          "sideIndex": 3
+        },
+        {
+          "id": "22100829-fb54-433b-ad19-89346e9af22d",
+          "position": 0.3,
+          "width": 0.8,
+          "height": 1.0,
+          "sillHeight": 1.1,
+          "type": "Fixa",
+          "sideIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "9be662a4-ed25-4b63-b901-a4e9397e017a",
+      "name": "Banheiro",
+      "color": "#E0F7FA",
+      "sides": [
+        {
+          "x": 4.5,
+          "y": 11,
+          "type": "Parede"
+        },
+        {
+          "x": 7.0,
+          "y": 11,
+          "type": "Parede"
+        },
+        {
+          "x": 7.0,
+          "y": 13,
+          "type": "Parede"
+        },
+        {
+          "x": 4.5,
+          "y": 13,
+          "type": "Parede"
+        }
+      ],
+      "doors": [
+        {
+          "id": "73c81de5-2cb5-41ef-b3df-48ffba283571",
+          "position": 0.3,
+          "width": 0.7,
+          "opensInward": false,
+          "hingeAtStart": false,
+          "sideIndex": 0
+        }
+      ],
+      "windows": [
+        {
+          "id": "c89b3cc6-f334-4c32-8ed1-6c126a34c2d1",
+          "position": 0.6,
+          "width": 0.6,
+          "height": 0.4,
+          "sillHeight": 1.6,
+          "type": "Basculante",
+          "sideIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "95c7b5a7-fec3-41dd-b0ed-9f65df57f3ae",
+      "name": "Garagem",
+      "color": "#ECEFF1",
+      "sides": [
+        {
+          "x": 6.5,
+          "y": 13,
+          "type": "Parede"
+        },
+        {
+          "x": 11.5,
+          "y": 13,
+          "type": "Muro"
+        },
+        {
+          "x": 11.5,
+          "y": 19,
+          "type": "Aberto"
+        },
+        {
+          "x": 6.5,
+          "y": 19,
+          "type": "Muro"
+        }
+      ],
+      "doors": []
+    },
+    {
+      "id": "bb48d846-346f-403b-a679-5d4f9d77cbbc",
+      "name": "Varanda",
+      "color": "#E8F5E9",
+      "sides": [
+        {
+          "x": 0.5,
+          "y": 15,
+          "type": "Parede"
+        },
+        {
+          "x": 4.5,
+          "y": 15,
+          "type": "Parede"
+        },
+        {
+          "x": 4.5,
+          "y": 13,
+          "type": "Parede"
+        },
+        {
+          "x": 6.5,
+          "y": 13,
+          "type": "Aberto"
+        },
+        {
+          "x": 6.5,
+          "y": 18,
+          "type": "Aberto"
+        },
+        {
+          "x": 2,
+          "y": 18,
+          "type": "Aberto"
+        },
+        {
+          "x": 0.5,
+          "y": 16.5,
+          "type": "Aberto"
+        }
+      ],
+      "doors": [
+        {
+          "id": "eaccbddf-7ec7-4c10-a6a0-268b200f9cc9",
+          "sideIndex": 0,
+          "position": 1.6,
+          "width": 0.8,
+          "height": 2.1,
+          "opensInward": false,
+          "hingeAtStart": true
+        }
+      ],
+      "windows": [],
+      "passages": []
+    },
+    {
+      "id": "56581d50-921c-4c36-8c37-0ebb8ab1cb22",
+      "name": "Quintal",
+      "color": "#E8F5E9",
+      "sides": [
+        {
+          "x": 0.5,
+          "y": 0.5,
+          "type": "Muro"
+        },
+        {
+          "x": 11.5,
+          "y": 0.5,
+          "type": "Muro"
+        },
+        {
+          "x": 11.5,
+          "y": 5.5,
+          "type": "Aberto"
+        },
+        {
+          "x": 0.5,
+          "y": 5.5,
+          "type": "Muro"
+        }
+      ],
+      "doors": []
+    }
+  ],
+  "furniture": [
+    {
+      "id": "0aeef081-aa1d-4654-84e6-76477a977dc3",
+      "type": "Sofa",
+      "label": "",
+      "x": 1,
+      "y": 6.3,
+      "width": 2.1,
+      "height": 0.9,
+      "rotation": 0
+    },
+    {
+      "id": "1ecaf2ec-3c9c-4fa6-b278-42ccaca2d319",
+      "type": "Tv",
+      "label": "",
+      "x": 1.2,
+      "y": 10.3,
+      "width": 1.6,
+      "height": 0.4,
+      "rotation": 0
+    },
+    {
+      "id": "420df0fd-9f7f-4838-85de-f489b5fa35aa",
+      "type": "MesaRedonda",
+      "label": "",
+      "x": 4,
+      "y": 7,
+      "width": 1.1,
+      "height": 1.1,
+      "rotation": 0
+    },
+    {
+      "id": "668cdc17-1054-436d-8ad4-5af5dde99d67",
+      "type": "PiaCozinha",
+      "label": "",
+      "x": 7,
+      "y": 6.2,
+      "width": 1.2,
+      "height": 0.6,
+      "rotation": 0
+    },
+    {
+      "id": "6f28575e-8a55-406a-8227-e0731c695f3c",
+      "type": "Fogao",
+      "label": "",
+      "x": 8.4,
+      "y": 6.2,
+      "width": 0.6,
+      "height": 0.6,
+      "rotation": 0
+    },
+    {
+      "id": "fd975ad1-6aeb-4d4c-ae41-f9944a698236",
+      "type": "Geladeira",
+      "label": "",
+      "x": 10.5,
+      "y": 6.2,
+      "width": 0.7,
+      "height": 0.7,
+      "rotation": 0
+    },
+    {
+      "id": "61e7f7ee-dd7a-43bb-9754-0d214cc4551a",
+      "type": "Balcao",
+      "label": "",
+      "x": 7,
+      "y": 9.2,
+      "width": 1.5,
+      "height": 0.6,
+      "rotation": 0
+    },
+    {
+      "id": "2512c53b-2a58-417c-bf57-b11c3e76d462",
+      "type": "CamaCasal",
+      "label": "Casal",
+      "x": 1.5,
+      "y": 12.8,
+      "width": 1.4,
+      "height": 1.9,
+      "rotation": 0
+    },
+    {
+      "id": "492eb9bb-53d8-4942-bec6-162c99a79316",
+      "type": "GuardaRoupa",
+      "label": "",
+      "x": 0.7,
+      "y": 11.2,
+      "width": 1.8,
+      "height": 0.6,
+      "rotation": 0
+    },
+    {
+      "id": "861b9a47-35de-427e-958f-3ff6d7e5460d",
+      "type": "CriadoMudo",
+      "label": "",
+      "x": 1,
+      "y": 13,
+      "width": 0.45,
+      "height": 0.4,
+      "rotation": 0
+    },
+    {
+      "id": "f9d2f991-fcff-403b-96f8-b571178717ae",
+      "type": "Privada",
+      "label": "",
+      "x": 6.4,
+      "y": 11.2,
+      "width": 0.4,
+      "height": 0.65,
+      "rotation": 90
+    },
+    {
+      "id": "2f90dadf-e3ed-4026-9559-9b3d5a711a21",
+      "type": "PiaBanheiro",
+      "label": "",
+      "x": 4.7,
+      "y": 12.5,
+      "width": 0.6,
+      "height": 0.45,
+      "rotation": 0
+    },
+    {
+      "id": "199dcde6-e34e-4048-95fa-561747d2549a",
+      "type": "Chuveiro",
+      "label": "",
+      "x": 5.5,
+      "y": 12,
+      "width": 0.9,
+      "height": 0.9,
+      "rotation": 0
+    },
+    {
+      "id": "1a8683f2-6053-401a-9fed-497e582e82a7",
+      "type": "CarroSedan",
+      "label": "",
+      "x": 7,
+      "y": 13.5,
+      "width": 1.8,
+      "height": 4.6,
+      "rotation": 0
+    },
+    {
+      "id": "e59f419e-162d-4138-b01b-552039facdfc",
+      "type": "CarroHatch",
+      "label": "",
+      "x": 9.2,
+      "y": 14,
+      "width": 1.75,
+      "height": 3.9,
+      "rotation": 0
+    },
+    {
+      "id": "fc6bf71c-2233-48e3-91cb-490053fa3ed9",
+      "type": "Moto",
+      "label": "",
+      "x": 9.5,
+      "y": 10.5,
+      "width": 0.8,
+      "height": 2.1,
+      "rotation": 90
+    },
+    {
+      "id": "c4c50796-b874-41eb-b6da-845a88617e0d",
+      "type": "Piscina",
+      "label": "",
+      "x": 4,
+      "y": 1,
+      "width": 3,
+      "height": 6,
+      "rotation": 90
+    },
+    {
+      "id": "166a8808-b449-49cf-8ab8-6c5fba8bbb48",
+      "type": "Arvore",
+      "label": "",
+      "x": 0.8,
+      "y": 0.8,
+      "width": 3,
+      "height": 3,
+      "rotation": 0
+    },
+    {
+      "id": "f74d805e-194e-4f5c-95a3-3ae3ab4a9902",
+      "type": "Planta",
+      "label": "",
+      "x": 10,
+      "y": 1,
+      "width": 0.6,
+      "height": 0.6,
+      "rotation": 0
+    },
+    {
+      "id": "2c91dd16-d10e-46a5-a346-3755fc4b6254",
+      "type": "Caminhonete",
+      "label": "",
+      "x": 1,
+      "y": 19,
+      "width": 1.95,
+      "height": 5.4,
+      "rotation": 0
+    },
+    {
+      "id": "8cb7dc5a-c85b-4bf4-a0e6-cd4c4bd3a94b",
+      "type": "CarroSuv",
+      "label": "",
+      "x": 3.3,
+      "y": 19,
+      "width": 1.9,
+      "height": 4.7,
+      "rotation": 0
+    },
+    {
+      "id": "fb179069-1570-4beb-847f-0047829a83e3",
+      "type": "Van",
+      "label": "",
+      "x": 5.6,
+      "y": 19,
+      "width": 2,
+      "height": 5.2,
+      "rotation": 0
+    },
+    {
+      "id": "dd231114-db9f-4efb-b142-4f6089ba448d",
+      "type": "CarroEsportivo",
+      "label": "",
+      "x": 8,
+      "y": 19.5,
+      "width": 1.9,
+      "height": 4.4,
+      "rotation": 15
+    },
+    {
+      "id": "cbe12a57-f9fc-40cd-9180-739e6d807549",
+      "type": "Bicicleta",
+      "label": "",
+      "x": 10.5,
+      "y": 19.5,
+      "width": 0.6,
+      "height": 1.75,
+      "rotation": 0
+    },
+    {
+      "id": "89a55090-1853-45e8-917d-bb96b466e71b",
+      "type": "Banheira",
+      "label": "",
+      "x": 10.2,
+      "y": 20,
+      "width": 0.75,
+      "height": 1.7,
+      "rotation": 90
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="TutiEditor.Views.NewPlanWindow"
+        Title="Novo projeto"
+        Width="380" SizeToContent="Height"
+        CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="20" Spacing="8">
+        <TextBlock Text="Novo projeto de planta baixa" FontSize="17" FontWeight="SemiBold"/>
+        <TextBlock Text="Informe o nome do projeto e o tamanho do terreno (em metros)."
+                   TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,8"/>
+
+        <TextBlock Text="Nome do projeto"/>
+        <TextBox x:Name="NameBox" Text="Minha casa"/>
+
+        <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto" Margin="0,6,0,0">
+            <TextBlock Text="Largura / frente (m)"/>
+            <NumericUpDown x:Name="WidthBox" Grid.Row="1" Value="12" Minimum="1" Maximum="10000"
+                           Increment="0.5" FormatString="0.00"/>
+            <TextBlock Grid.Column="2" Text="Profundidade (m)"/>
+            <NumericUpDown x:Name="DepthBox" Grid.Column="2" Grid.Row="1" Value="25" Minimum="1" Maximum="10000"
+                           Increment="0.5" FormatString="0.00"/>
+        </Grid>
+
+        <TextBlock x:Name="AreaText" Foreground="Gray" Margin="0,4,0,0"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+            <Button Content="Cancelar" IsCancel="True" Click="OnCancel" MinWidth="90"/>
+            <Button Content="Criar projeto" IsDefault="True" Classes="accent" Click="OnCreate" MinWidth="110"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
