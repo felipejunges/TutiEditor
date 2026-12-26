@@ -27,9 +27,6 @@ public partial class MainWindow : Window
 
         if (StartupFile != null && File.Exists(StartupFile))
             await vm.LoadFromFileAsync(StartupFile);
-        else
-            // Ao iniciar, já pede o tamanho do terreno para um novo projeto.
-            vm.NewPlanCommand.Execute(null);
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)
@@ -46,6 +43,24 @@ public partial class MainWindow : Window
     }
 
     private void OnExit(object? sender, RoutedEventArgs e) => Close();
+    private View3DWindow? _view3D;
+
+    /// <summary>Abre a visão 3D (uma só). Ela fica aberta ao lado da planta e acompanha as alterações.</summary>
+    private void OnShow3D(object? sender, RoutedEventArgs e)
+    {
+        if (_view3D == null)
+        {
+            _view3D = new View3DWindow { DataContext = DataContext };
+            _view3D.Closed += (_, _) => _view3D = null;
+            _view3D.Show(this);
+        }
+        else
+        {
+            if (_view3D.WindowState == WindowState.Minimized) _view3D.WindowState = WindowState.Normal;
+            _view3D.Activate();
+        }
+    }
+
     private void OnFit(object? sender, RoutedEventArgs e) => Canvas.FitToView();
     private void OnZoomIn(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(1.25);
     private void OnZoomOut(object? sender, RoutedEventArgs e) => Canvas.ZoomBy(1 / 1.25);

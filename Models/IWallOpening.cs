@@ -1,7 +1,7 @@
 namespace TutiEditor.Models;
 
 /// <summary>
-/// Abertura em uma parede (porta, janela ou vão): lado da área (índice a partir de 0), posição a partir do vértice
+/// Abertura em uma parede (porta, portão, janela ou vão): lado da área (índice a partir de 0), posição a partir do vértice
 /// inicial do lado e largura (m).
 /// </summary>
 public interface IWallOpening

@@ -22,6 +22,7 @@ public partial class Area : ObservableObject
 
     [ObservableProperty] private string _name = "Área";
     [ObservableProperty] private string _color = "#FFF3E0";
+    [ObservableProperty] private FloorType _floor = FloorType.Liso;
 
     /// <summary>Lados em ordem: o lado i vai do vértice i ao vértice i + 1 (o último fecha no primeiro).</summary>
     public ObservableCollection<AreaSide> Sides { get; set; } = new();
@@ -35,9 +36,12 @@ public partial class Area : ObservableObject
     /// <summary>Vãos livres (passagens sem porta).</summary>
     public ObservableCollection<Passage> Passages { get; set; } = new();
 
-    /// <summary>Portas, janelas e vãos livres desta área.</summary>
+    /// <summary>Portões de veículos.</summary>
+    public ObservableCollection<Gate> Gates { get; set; } = new();
+
+    /// <summary>Portas, janelas, vãos livres e portões desta área.</summary>
     [JsonIgnore]
-    public IEnumerable<IWallOpening> Openings => Doors.Cast<IWallOpening>().Concat(Windows).Concat(Passages);
+    public IEnumerable<IWallOpening> Openings => Doors.Cast<IWallOpening>().Concat(Windows).Concat(Passages).Concat(Gates);
 
     #region Criação
 
@@ -84,7 +88,8 @@ public partial class Area : ObservableObject
         Doors ??= new();
         Windows ??= new();
         Passages ??= new();
-        foreach (INotifyCollectionChanged c in new IEnumerable[] { Doors, Windows, Passages })
+        Gates ??= new();
+        foreach (INotifyCollectionChanged c in new IEnumerable[] { Doors, Windows, Passages, Gates })
         {
             c.CollectionChanged += OnOpeningsCollectionChanged;
             _attachedOpenings.Add(c);
@@ -370,10 +375,12 @@ public partial class Area : ObservableObject
         {
             Name = Name + " (cópia)",
             Color = Color,
+            Floor = Floor,
             Sides = new ObservableCollection<AreaSide>(Sides.Select(s => s.Clone())),
             Doors = new ObservableCollection<Door>(Doors.Select(d => d.Clone())),
             Windows = new ObservableCollection<WallWindow>(Windows.Select(w => w.Clone())),
-            Passages = new ObservableCollection<Passage>(Passages.Select(v => v.Clone()))
+            Passages = new ObservableCollection<Passage>(Passages.Select(v => v.Clone())),
+            Gates = new ObservableCollection<Gate>(Gates.Select(g => g.Clone()))
         };
         copy.Attach();
         return copy;

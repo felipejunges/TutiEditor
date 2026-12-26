@@ -19,7 +19,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public static IReadOnlyList<string> ColorPresets { get; } =
     [
         "#FFF3E0", "#E3F2FD", "#F3E5F5", "#E8F5E9", "#FFFDE7",
-        "#FCE4EC", "#E0F7FA", "#ECEFF1", "#FFFFFF", "#D7CCC8"
+        "#FCE4EC", "#E0F7FA", "#ECEFF1", "#FFFFFF", "#D7CCC8",
+        "#EBD3AE", "#F5EFE6", "#DADCDD", "#E3CFC1", "#D5E8C4"
     ];
 
     public static string AutoSaveFolder { get; } = Path.Combine(
@@ -130,8 +131,14 @@ public partial class MainWindowViewModel : ViewModelBase
         if (newValue != null) newValue.Changed += OnPlanContentChanged;
     }
 
-    private void OnPlanContentChanged(object? sender, EventArgs e)
+    private void OnPlanContentChanged(object? sender, PlanChangedEventArgs e)
     {
+        TrackChange(e);
+
+        // Escolher o piso já aplica a cor dele, no mesmo passo do desfazer; a cor pode ser trocada depois
+        if (e is { Source: Area area, Property: nameof(Area.Floor) } && FloorTypes.SuggestedColor(area.Floor) is { } color)
+            area.Color = color;
+
         IsDirty = true;
         _pendingAutoSave = true;
         OnPropertyChanged(nameof(WindowTitle));
@@ -145,6 +152,7 @@ public partial class MainWindowViewModel : ViewModelBase
         CurrentFilePath = path;
         IsDirty = dirty;
         _pendingAutoSave = dirty;
+        ResetHistory(plan);
     }
 
     /// <summary>Pergunta se deve salvar alterações pendentes. Retorna false se o usuário cancelar.</summary>
@@ -359,6 +367,124 @@ public partial class MainWindowViewModel : ViewModelBase
 
     #endregion
 
+    #region Desfazer / refazer
+
+    private readonly UndoHistory _history = new();
+    private readonly HashSet<(object, string?)> _pendingChanges = new();
+    private bool _commitScheduled;
+    private bool _restoring;
+
+    /// <summary>Informado pelo canvas: durante um arraste nada é registrado; ao soltar, tudo vira um passo.</summary>
+    [ObservableProperty] private bool _isDragging;
+
+    partial void OnIsDraggingChanged(bool value)
+    {
+        // O que veio antes do arraste é outro passo
+        CommitChanges(fromDrag: !value);
+    }
+
+    private void TrackChange(PlanChangedEventArgs e)
+    {
+        if (_restoring) return;
+        if (e.Property == nameof(FloorPlan.UndoLimit))
+        {
+            _history.Limit = Plan!.UndoLimit;
+            NotifyHistory();
+            return;
+        }
+        _pendingChanges.Add((e.Source, e.Property));
+        if (IsDragging || _commitScheduled) return;
+
+        // Um comando altera várias propriedades seguidas: registra uma vez só, quando ele terminar
+        _commitScheduled = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _commitScheduled = false;
+            if (!IsDragging) CommitChanges();
+        });
+    }
+
+    private void CommitChanges(bool fromDrag = false)
+    {
+        if (Plan == null || _pendingChanges.Count == 0) return;
+        var canMerge = !fromDrag && _pendingChanges.All(c => c.Item2 != null);
+        _history.Record(PlanSerializer.ToSnapshot(Plan), canMerge ? _pendingChanges.ToHashSet() : null);
+        _pendingChanges.Clear();
+        NotifyHistory();
+    }
+
+    private void ResetHistory(FloorPlan plan)
+    {
+        _pendingChanges.Clear();
+        _history.Limit = plan.UndoLimit;
+        _history.Reset(PlanSerializer.ToSnapshot(plan));
+        NotifyHistory();
+    }
+
+    private void NotifyHistory()
+    {
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanUndo => _history.UndoCount > 0;
+    private bool CanRedo => _history.RedoCount > 0;
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo()
+    {
+        if (IsDragging) return;
+        CommitChanges();
+        if (_history.Undo() is not { } state) return;
+        Restore(state);
+        StatusMessage = $"Desfeito. Passos restantes para desfazer: {_history.UndoCount}.";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo()
+    {
+        if (IsDragging) return;
+        CommitChanges();
+        if (_history.Redo() is not { } state) return;
+        Restore(state);
+        StatusMessage = $"Refeito. Passos restantes para refazer: {_history.RedoCount}.";
+    }
+
+    private void Restore(string state)
+    {
+        if (Plan == null) return;
+        // Os itens são recriados: a seleção é reencontrada pelo Id
+        var selectedId = IdOf(SelectedItem);
+        _restoring = true;
+        try
+        {
+            SelectedItem = null;
+            Plan.RestoreFrom(PlanSerializer.FromSnapshot(state));
+        }
+        finally
+        {
+            _restoring = false;
+            _pendingChanges.Clear();
+        }
+        if (selectedId != null)
+            SelectedItem = Plan.Areas.Cast<object>().Concat(Plan.Furniture).Concat(Plan.Areas.SelectMany(a => a.Openings))
+                .FirstOrDefault(o => IdOf(o) == selectedId);
+        NotifyHistory();
+    }
+
+    private static Guid? IdOf(object? item) => item switch
+    {
+        Area a => a.Id,
+        FurnitureItem f => f.Id,
+        Door d => d.Id,
+        WallWindow w => w.Id,
+        Passage v => v.Id,
+        Gate g => g.Id,
+        _ => null
+    };
+
+    #endregion
+
     #region Edição
 
     /// <summary>
@@ -412,6 +538,14 @@ public partial class MainWindowViewModel : ViewModelBase
         return new Passage { Width = width, Position = Math.Round((len - width) / 2, 2) };
     }, "Vão livre adicionado. Arraste-o ao longo da parede para posicioná-lo.");
 
+    [RelayCommand]
+    private void AddGate(AreaSide? side) => AddOpening(side, "um portão", len =>
+    {
+        var width = Math.Min(3.0, len);
+        // Deslizante: encosta no início do lado, deixando o resto livre para a folha correr
+        return new Gate { Width = width, Position = Math.Round(Math.Min(0.2, len - width), 2) };
+    }, "Portão adicionado. Arraste-o ao longo da parede; escolha o tipo no painel à direita.");
+
     private void AddOpening(AreaSide? side, string what, Func<double, IWallOpening> create, string done)
     {
         if (side?.Owner is not { } area || side.Index < 0)
@@ -426,6 +560,7 @@ public partial class MainWindowViewModel : ViewModelBase
             case Door d: area.Doors.Add(d); break;
             case WallWindow w: area.Windows.Add(w); break;
             case Passage v: area.Passages.Add(v); break;
+            case Gate g: area.Gates.Add(g); break;
         }
         SelectedItem = opening;
         StatusMessage = done;
@@ -436,6 +571,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void SplitSide(AreaSide? side)
     {
         if (side?.Owner is not { } area || side.Index < 0) return;
+        _history.BreakMerge();
         area.InsertVertex(side.Index, Math.Round(area.SideLength(side.Index) / 2, 3));
         StatusMessage = $"Vértice criado no meio do lado {side.Number}.";
     }
@@ -446,6 +582,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (side?.Owner is not { } area || side.Index < 0) return;
         var number = side.Number;
+        _history.BreakMerge();
         StatusMessage = area.RemoveVertex(side.Index)
             ? $"Vértice {number} removido."
             : "Uma área precisa de pelo menos três vértices.";
@@ -457,6 +594,14 @@ public partial class MainWindowViewModel : ViewModelBase
         if (passage == null || Plan?.FindAreaOf(passage) is not { } area) return;
         area.Passages.Remove(passage);
         if (SelectedItem == passage) SelectedItem = area;
+    }
+
+    [RelayCommand]
+    private void RemoveGate(Gate? gate)
+    {
+        if (gate == null || Plan?.FindAreaOf(gate) is not { } area) return;
+        area.Gates.Remove(gate);
+        if (SelectedItem == gate) SelectedItem = area;
     }
 
     [RelayCommand]
@@ -536,6 +681,9 @@ public partial class MainWindowViewModel : ViewModelBase
             case Passage v:
                 Plan.FindAreaOf(v)?.Passages.Remove(v);
                 break;
+            case Gate g:
+                Plan.FindAreaOf(g)?.Gates.Remove(g);
+                break;
             default:
                 return;
         }
@@ -545,8 +693,16 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void RotateSelected()
     {
+        _history.BreakMerge();
         if (SelectedItem is FurnitureItem f) f.Rotation = (f.Rotation + 90) % 360;
-        else if (SelectedItem is Door d) d.HingeAtStart = !d.HingeAtStart;
+        else if (SelectedItem is Door d)
+        {
+            if (d.IsSwing) d.HingeAtStart = !d.HingeAtStart;
+            else if (d.IsSingleSliding) d.SlidesToStart = !d.SlidesToStart;
+            else if (d.SlidesOnFace) d.OpensInward = !d.OpensInward;
+        }
+        else if (SelectedItem is Gate { IsSliding: true } s) s.SlidesToStart = !s.SlidesToStart;
+        else if (SelectedItem is Gate g) g.OpensInward = !g.OpensInward;
     }
 
     [RelayCommand]
@@ -686,6 +842,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void SetAreaColor(string? color)
     {
+        _history.BreakMerge();
         if (SelectedItem is Area a && color != null) a.Color = color;
     }
 

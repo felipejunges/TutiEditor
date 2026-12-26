@@ -72,4 +72,7 @@ public static class EnumLists
     public static WallType[] WallTypes { get; } = Enum.GetValues<WallType>();
     public static FurnitureType[] FurnitureTypes { get; } = Enum.GetValues<FurnitureType>();
     public static WindowType[] WindowTypes { get; } = Enum.GetValues<WindowType>();
+    public static FloorType[] FloorTypes { get; } = Enum.GetValues<FloorType>();
+    public static DoorType[] DoorTypes { get; } = Enum.GetValues<DoorType>();
+    public static GateType[] GateTypes { get; } = Enum.GetValues<GateType>();
 }

@@ -15,12 +15,17 @@ O TutiEditor **não substitui** um projeto arquitetônico ou de engenharia. Serv
 ## Funcionalidades
 
 - **Áreas (cômodos)** em formato retangular, em L, com canto chanfrado ou triangular, com edição de vértices (dividir e remover lados)
+- **Tipos de piso** por área: madeira, cerâmica, porcelanato, cimentado, intertravado ou grama, com textura na planta e no PDF
 - **Paredes** com espessura padrão do projeto ou própria para cada lado
 - **Portas, janelas e vãos** posicionados nos lados das áreas, com sentido de abertura e lado da dobradiça
+- **Portas de correr** de uma folha, de duas folhas que abrem um lado por vez ou de duas folhas que abrem do centro para os lados
+- **Portões de veículos** deslizantes, basculantes, de abrir (2 folhas) ou de enrolar, com o espaço ocupado quando abertos
 - **Móveis** de um catálogo, que podem ser girados, duplicados e reordenados
 - **Cotas, grade, encaixe na grade (5 cm) e magnetismo** para alinhar com paredes e outros objetos
-- **Quadro de esquadrias**, com a lista das portas, janelas e vãos do projeto
+- **Quadro de esquadrias**, com a lista das portas, portões e janelas do projeto
+- **Visão 3D** da casa sem telhado, que acompanha as alterações da planta (menu Exibir)
 - **Exportação para PDF** para impressão
+- **Desfazer e refazer**, com limite de passos configurável por projeto (padrão: 30)
 - **Salvamento automático** em intervalo configurável, com opção de recuperação
 
 Os projetos são salvos em arquivos `.json`. Há um exemplo em [Samples/casa-exemplo.json](Samples/casa-exemplo.json).
@@ -60,6 +65,7 @@ O executável fica em `bin/Release/net10.0/<runtime>/publish/`.
 | Abrir | Ctrl+O |
 | Salvar / Salvar como | Ctrl+S / Ctrl+Shift+S |
 | Exportar PDF | Ctrl+P |
+| Desfazer / refazer | Ctrl+Z / Ctrl+Y (ou Ctrl+Shift+Z) |
 | Duplicar seleção | Ctrl+D |
 | Girar objeto 90° | R |
 | Ligar/desligar magnetismo | M |
@@ -71,10 +77,11 @@ O executável fica em `bin/Release/net10.0/<runtime>/publish/`.
 
 | Pasta | Conteúdo |
 |---|---|
-| `Models/` | Planta, áreas, paredes, portas, janelas, vãos e móveis |
+| `Models/` | Planta, áreas, paredes, portas, portões, janelas, vãos e móveis |
 | `ViewModels/` | Lógica da tela principal (MVVM com CommunityToolkit.Mvvm) |
 | `Views/` | Janelas em XAML (principal, novo projeto, quadro de esquadrias, exportar PDF) |
 | `Controls/` | Canvas de desenho da planta e renderização dos móveis |
+| `Scene3D/` | Visão 3D: montagem da cena, volumes dos móveis e desenho em OpenGL |
 | `Services/` | Salvar/abrir arquivos, diálogos, exportação de PDF e quadro de esquadrias |
 | `Samples/` | Projeto de exemplo |
 

@@ -32,6 +32,8 @@ public static class WallSpec
     public const double DefaultExternal = 0.20;
     public const double DefaultInternal = 0.15;
     public const double DefaultFence = 0.15;
+    public const double DefaultWallHeight = 2.80;
+    public const double DefaultFenceHeight = 2.00;
 
     /// <summary>Distância máxima entre bordas para considerar que duas áreas dividem a parede.</summary>
     public const double SharedTolerance = 0.08;

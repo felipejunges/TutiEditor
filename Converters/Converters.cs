@@ -15,6 +15,9 @@ public class EnumLabelConverter : IValueConverter
     {
         FurnitureType t => FurnitureCatalog.Get(t).Label,
         WindowType w => char.ToUpper(WallWindow.TypeLabel(w)[0]) + WallWindow.TypeLabel(w)[1..],
+        FloorType f => FloorTypes.Label(f),
+        DoorType d => char.ToUpper(Door.TypeLabel(d)[0]) + Door.TypeLabel(d)[1..],
+        GateType g => char.ToUpper(Gate.TypeLabel(g)[0]) + Gate.TypeLabel(g)[1..],
         WallType.Muro => "Muro",
         WallType.Parede => "Parede",
         WallType.Aberto => "Aberto",

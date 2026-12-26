@@ -46,6 +46,9 @@ public class FloorPlanCanvas : Control
     public static readonly DirectProperty<FloorPlanCanvas, double> ZoomProperty =
         AvaloniaProperty.RegisterDirect<FloorPlanCanvas, double>(nameof(Zoom), o => o.Zoom);
 
+    public static readonly DirectProperty<FloorPlanCanvas, bool> IsDraggingProperty =
+        AvaloniaProperty.RegisterDirect<FloorPlanCanvas, bool>(nameof(IsDragging), o => o.IsDragging);
+
     public FloorPlan? Plan { get => GetValue(PlanProperty); set => SetValue(PlanProperty, value); }
     public object? SelectedItem { get => GetValue(SelectedItemProperty); set => SetValue(SelectedItemProperty, value); }
     public bool ShowGrid { get => GetValue(ShowGridProperty); set => SetValue(ShowGridProperty, value); }
@@ -58,6 +61,10 @@ public class FloorPlanCanvas : Control
 
     private double _zoom = 1;
     public double Zoom { get => _zoom; private set => SetAndRaise(ZoomProperty, ref _zoom, value); }
+
+    private bool _isDragging;
+    /// <summary>Verdadeiro enquanto um arraste está alterando a planta (o arraste inteiro é um só passo do desfazer).</summary>
+    public bool IsDragging { get => _isDragging; private set => SetAndRaise(IsDraggingProperty, ref _isDragging, value); }
 
     // Transformação mundo -> tela
     private double _scale = BaseScale;
@@ -97,6 +104,8 @@ public class FloorPlanCanvas : Control
     private static readonly IPen LandPen = new Pen(new SolidColorBrush(Color.Parse("#689F38")), 2, new DashStyle([6, 4], 0));
     private static readonly IPen GridMinor = new Pen(new SolidColorBrush(Color.Parse("#1A000000")), 1);
     private static readonly IPen GridMajor = new Pen(new SolidColorBrush(Color.Parse("#33000000")), 1);
+    private static readonly IPen FloorPen = new Pen(new SolidColorBrush(Color.Parse("#38503A28")), 1);
+    private static readonly IPen PrintFloorPen = new Pen(new SolidColorBrush(Color.Parse("#C4C8CA")), 0.35);
     private static readonly IBrush WallBrush = new SolidColorBrush(Color.Parse("#263238"));
     private static readonly IBrush FenceBrush = new SolidColorBrush(Color.Parse("#8D6E63"));
     private static readonly IBrush OpenBrush = new SolidColorBrush(Color.Parse("#90A4AE"));
@@ -188,46 +197,10 @@ public class FloorPlanCanvas : Control
     /// <summary>Áreas desenháveis (com pelo menos três vértices).</summary>
     private static IEnumerable<Area> Shapes(FloorPlan plan) => plan.Areas.Where(a => a.Count >= 3);
 
-    /// <summary>
-    /// Vãos de um lado da área, em coordenadas ao longo da parede: as portas e janelas da própria área nesse lado
-    /// e também as de áreas vizinhas cujo lado coincide com este (áreas encostadas).
-    /// </summary>
-    private List<(double Start, double End)> WallGaps(Area a, int side, double len)
-    {
-        var gaps = new List<(double Start, double End)>();
-        var origin = a.Vertex(side);
-        var axis = a.Direction(side);
+    private List<(double Start, double End)> WallGaps(Area a, int side) =>
+        WallGeometry.Openings(Plan, a, side).Select(g => (g.Start, g.End)).ToList();
 
-        foreach (var b in Plan?.Areas ?? Enumerable.Empty<Area>())
-        foreach (var d in b.Openings)
-        {
-            if (!b.IsValidSide(d.SideIndex)) continue;
-            if (b == a)
-            {
-                if (d.SideIndex == side) gaps.Add(OpeningSpan(a, d));
-                continue;
-            }
-            if (WallSpec.Overlap(a, side, b, d.SideIndex) == null) continue;
-
-            var (ds, de) = OpeningSpan(b, d);
-            var t0 = Polygon.Dot(WallSpec.PointOn(b, d.SideIndex, ds) - origin, axis);
-            var t1 = Polygon.Dot(WallSpec.PointOn(b, d.SideIndex, de) - origin, axis);
-            var gs = Math.Clamp(Math.Min(t0, t1), 0, len);
-            var ge = Math.Clamp(Math.Max(t0, t1), 0, len);
-            if (ge - gs > 1e-6) gaps.Add((gs, ge));
-        }
-
-        gaps.Sort((x, y) => x.Start.CompareTo(y.Start));
-        return gaps;
-    }
-
-    private static (double Start, double End) OpeningSpan(Area a, IWallOpening d)
-    {
-        var len = a.SideLength(d.SideIndex);
-        var width = Math.Min(d.Width, len);
-        var start = Math.Clamp(d.Position, 0, Math.Max(0, len - width));
-        return (start, start + width);
-    }
+    private static (double Start, double End) OpeningSpan(Area a, IWallOpening d) => WallGeometry.OpeningSpan(a, d);
 
     private static Point LocalToWorld(double x, double y, double w, double h, double rotation, double lx, double ly)
     {
@@ -314,8 +287,7 @@ public class FloorPlanCanvas : Control
         DrawLandDimensions(context, plan, land);
 
         // Pisos das áreas
-        foreach (var a in Shapes(plan))
-            context.DrawGeometry(print ? Brushes.White : GetBrush(a.Color), null, PolygonGeometry(a.Points));
+        foreach (var a in Shapes(plan)) DrawFloor(context, a);
 
         // Objetos
         if (includeFurniture)
@@ -328,6 +300,7 @@ public class FloorPlanCanvas : Control
             foreach (var d in a.Doors.Where(d => a.IsValidSide(d.SideIndex))) DrawDoor(context, a, d, false);
             foreach (var win in a.Windows.Where(w => a.IsValidSide(w.SideIndex))) DrawWindow(context, a, win, false);
             foreach (var v in a.Passages.Where(v => a.IsValidSide(v.SideIndex))) DrawPassage(context, a, v, false);
+            foreach (var g in a.Gates.Where(g => a.IsValidSide(g.SideIndex))) DrawGate(context, a, g, false);
         }
 
         // Cotas
@@ -342,12 +315,31 @@ public class FloorPlanCanvas : Control
         if (print || _scale >= 18)
             foreach (var a in Shapes(plan))
             {
-                foreach (var d in a.Doors.Where(d => a.IsValidSide(d.SideIndex))) DrawDoorCode(context, a, d);
+                foreach (var d in a.Doors.Where(d => a.IsValidSide(d.SideIndex))) DrawOpeningCode(context, a, d, d.OpensInward);
+                foreach (var g in a.Gates.Where(g => a.IsValidSide(g.SideIndex))) DrawOpeningCode(context, a, g, g.OpensInward);
                 foreach (var win in a.Windows.Where(w => a.IsValidSide(w.SideIndex))) DrawWindowAnnotation(context, a, win);
             }
         if (includeFurniture)
             foreach (var f in plan.Furniture.Where(f => !string.IsNullOrWhiteSpace(f.Label)))
                 DrawText(context, f.Label, ToScreen(LocalToWorld(f, f.Width / 2, f.Height / 2)), 11, TextBrush, true);
+    }
+
+    /// <summary>Cor e textura do piso. Na folha impressa vai só a textura, em cinza claro.</summary>
+    private void DrawFloor(DrawingContext c, Area a)
+    {
+        var shape = PolygonGeometry(a.Points);
+        c.DrawGeometry(_print ? Brushes.White : GetBrush(a.Color), null, shape);
+        if (a.Floor == FloorType.Liso || FloorPattern.CellSize(a.Floor) * _scale < 2.5 * _u) return;
+
+        var bounds = new Rect(a.X, a.Y, a.BoundsWidth, a.BoundsHeight);
+        // Na tela, só a parte visível: com muito zoom o resto seria desenhado à toa
+        var view = _print ? bounds : bounds.Intersect(new Rect(ToWorld(new Point(0, 0)), ToWorld(new Point(Bounds.Width, Bounds.Height))));
+        if (FloorPattern.Build(a.Floor, bounds, view, ToScreen) is not { } pattern) return;
+        using (c.PushGeometryClip(shape))
+            c.DrawGeometry(null, _print ? PrintFloorPen : FloorPen, pattern);
+
+        // Na folha, abre um claro na textura sob o rótulo; fica embaixo dos objetos, para não cobri-los
+        if (_print && LabelPlateRect(a) is { } plate) c.FillRectangle(Brushes.White, plate);
     }
 
     private void DrawGuides(DrawingContext c)
@@ -414,54 +406,9 @@ public class FloorPlanCanvas : Control
 
     private WallInfo Info(Area a, int side) => WallSpec.Resolve(Plan, a, side);
 
-    /// <summary>Início, direção e normal interna do eixo real da parede de um lado (deslocado na divisa).</summary>
-    private (Point Start, Vector Axis, Vector Inward) WallLine(Area a, int side)
-    {
-        var inward = a.Inward(side);
-        return (a.Vertex(side) + inward * Info(a, side).CenterShift, a.Direction(side), inward);
-    }
+    private (Point Start, Vector Axis, Vector Inward) WallLine(Area a, int side) => WallGeometry.Line(Plan, a, side);
 
-    /// <summary>
-    /// Faces externa e interna da parede de um lado. Cada face é a reta <c>Origem + Eixo·t</c>; os parâmetros de
-    /// início e fim (em metros, 0 = vértice inicial) já vêm cortados em esquadria contra as paredes vizinhas,
-    /// para que os cantos fechem em qualquer ângulo.
-    /// </summary>
-    private readonly record struct WallFaces(
-        Point Outer, Point Inner, Vector Axis, double OuterStart, double OuterEnd, double InnerStart, double InnerEnd);
-
-    private WallFaces Faces(Area a, int i)
-    {
-        var info = Info(a, i);
-        var p = a.Vertex(i);
-        var u = a.Direction(i);
-        var nrm = a.Inward(i);
-        var len = a.SideLength(i);
-        var outer = p - nrm * info.Outer;
-        var inner = p + nrm * info.Inner;
-        if (info.Thickness <= 0) return new WallFaces(outer, inner, u, 0, len, 0, len);
-
-        var n = a.Count;
-        var (os, @is) = Corner(a, (i + n - 1) % n, outer, inner, u, info, 0);
-        var (oe, ie) = Corner(a, (i + 1) % n, outer, inner, u, info, len);
-        return new WallFaces(outer, inner, u, os, oe, @is, ie);
-    }
-
-    /// <summary>Onde as faces de uma parede encontram as faces da parede vizinha <paramref name="j"/>.</summary>
-    private (double Outer, double Inner) Corner(Area a, int j, Point outer, Point inner, Vector u, WallInfo info, double fallback)
-    {
-        var other = Info(a, j);
-        if (other.Thickness <= 0) return (fallback, fallback);
-        var pj = a.Vertex(j);
-        var uj = a.Direction(j);
-        var nj = a.Inward(j);
-        var to = Polygon.IntersectParam(outer, u, pj - nj * other.Outer, uj);
-        var ti = Polygon.IntersectParam(inner, u, pj + nj * other.Inner, uj);
-        // Ângulos muito agudos gerariam pontas enormes: corta reto no vértice
-        var limit = 4 * Math.Max(info.Thickness, other.Thickness) + 0.05;
-        if (to is not { } o || ti is not { } t || Math.Abs(o - fallback) > limit || Math.Abs(t - fallback) > limit)
-            return (fallback, fallback);
-        return (o, t);
-    }
+    private WallFaces Faces(Area a, int side) => WallGeometry.Faces(Plan, a, side);
 
     private void DrawWall(DrawingContext c, Area a, int side)
     {
@@ -483,7 +430,7 @@ public class FloorPlanCanvas : Control
 
         // Segmentos de parede, deixando livres os vãos de portas e janelas
         var pos = 0.0;
-        foreach (var (s, e) in WallGaps(a, side, len).Append((len, len)))
+        foreach (var (s, e) in WallGaps(a, side).Append((len, len)))
         {
             if (s > pos + 1e-6)
             {
@@ -530,6 +477,11 @@ public class FloorPlanCanvas : Control
         var (s, e) = OpeningSpan(a, d);
         var width = e - s;
         if (width <= 0) return;
+        if (!d.IsSwing)
+        {
+            DrawSlidingDoor(c, a, d, selected);
+            return;
+        }
 
         var normal = d.OpensInward ? inward : -inward;
         var p0 = start + axis * s;
@@ -566,6 +518,76 @@ public class FloorPlanCanvas : Control
         c.DrawLine(new Pen(brush, 1), ToScreen(p0), ToScreen(p1));
     }
 
+    /// <summary>Porta de correr. Traço cheio: folhas fechadas; tracejado: folhas abertas, rentes à parede.</summary>
+    private void DrawSlidingDoor(DrawingContext c, Area a, Door d, bool selected)
+    {
+        const double thickness = 0.04;
+        var (start, axis, inward) = WallLine(a, d.SideIndex);
+        var (s, e) = OpeningSpan(a, d);
+        var width = e - s;
+        var depth = WindowDepth(a, d.SideIndex);
+        var half = inward * (depth / 2);
+        var p0 = start + axis * s;
+        var p1 = start + axis * e;
+
+        if (selected) c.DrawGeometry(SelectFill, null, BandGeometry(p0, p1, half));
+
+        var brush = selected ? SelectBrush : DoorBrush;
+        var thin = new Pen(brush, selected ? 1.8 : 1.2);
+
+        // Laterais do vão
+        c.DrawLine(thin, ToScreen(p0 - half), ToScreen(p0 + half));
+        c.DrawLine(thin, ToScreen(p1 - half), ToScreen(p1 + half));
+
+        if (d.Type == DoorType.CorrerAlternada)
+        {
+            // Duas folhas dentro do vão, em trilhos paralelos, com um pequeno transpasse no meio
+            var off = inward * (thickness / 2 + 0.005);
+            var leafHalf = inward * (thickness / 2);
+            var leaf = axis * (width * 0.525);
+            c.DrawGeometry(Brushes.White, thin, BandGeometry(p0 + off, p0 + leaf + off, leafHalf));
+            c.DrawGeometry(Brushes.White, thin, BandGeometry(p1 - leaf - off, p1 - off, leafHalf));
+            return;
+        }
+
+        var normal = d.OpensInward ? inward : -inward;
+        var face = normal * (depth / 2);
+        if (d.Type == DoorType.CorrerCentral)
+        {
+            var mid = p0 + axis * (width / 2);
+            DrawSlidingLeaf(c, brush, thin, p0 + face, mid + face, normal, -axis, thickness);
+            DrawSlidingLeaf(c, brush, thin, mid + face, p1 + face, normal, axis, thickness);
+        }
+        else
+        {
+            DrawSlidingLeaf(c, brush, thin, p0 + face, p1 + face, normal, d.SlidesToStart ? -axis : axis, thickness);
+        }
+    }
+
+    /// <summary>
+    /// Folha de correr rente à face da parede, de <paramref name="p0"/> a <paramref name="p1"/> (sobre a face): fechada em
+    /// traço cheio, aberta em tracejado, ao lado do vão, e a seta do sentido de abertura <paramref name="dir"/>.
+    /// </summary>
+    private void DrawSlidingLeaf(DrawingContext c, IBrush brush, Pen thin, Point p0, Point p1, Vector normal, Vector dir, double thickness)
+    {
+        var width = Math.Abs(Polygon.Dot(p1 - p0, dir));
+        var dashed = new Pen(brush, 1, new DashStyle([4, 3], 0));
+        var track = normal * (thickness / 2 + 0.03);
+        var leafHalf = normal * (thickness / 2);
+        var slide = dir * width;
+        c.DrawGeometry(Brushes.White, thin, BandGeometry(p0 + track, p1 + track, leafHalf));
+        c.DrawGeometry(null, dashed, BandGeometry(p0 + track + slide, p1 + track + slide, leafHalf));
+
+        // Seta do sentido de abertura
+        var mid = p0 + (p1 - p0) / 2 + track + normal * 0.25;
+        var tail = mid - dir * (width * 0.2);
+        var tip = mid + dir * (width * 0.2);
+        var head = Math.Min(0.18, width * 0.1);
+        c.DrawLine(thin, ToScreen(tail), ToScreen(tip));
+        c.DrawLine(thin, ToScreen(tip), ToScreen(tip - dir * head + normal * (head / 2)));
+        c.DrawLine(thin, ToScreen(tip), ToScreen(tip - dir * head - normal * (head / 2)));
+    }
+
     /// <summary>
     /// Vão livre: o corte na parede já vem de <see cref="WallGaps"/>; aqui ficam as laterais do vão (arremate das
     /// faces da parede) e a verga, que está acima do plano de corte, tracejada nas duas faces.
@@ -593,7 +615,80 @@ public class FloorPlanCanvas : Control
         c.DrawLine(lintel, ToScreen(p0 + half), ToScreen(p1 + half));
     }
 
-    private double WindowDepth(Area a, int side) => Math.Max(Info(a, side).Thickness, 0.12);
+    /// <summary>
+    /// Portão de veículos. Traço cheio: folha fechada (ou as folhas de giro abertas, como nas portas);
+    /// tracejado: posição aberta, projeção da folha no alto ou caixa do rolo.
+    /// </summary>
+    private void DrawGate(DrawingContext c, Area a, Gate g, bool selected)
+    {
+        var (start, axis, inward) = WallLine(a, g.SideIndex);
+        var (s, e) = OpeningSpan(a, g);
+        var width = e - s;
+        if (width <= 0) return;
+
+        var half = inward * (WindowDepth(a, g.SideIndex) / 2);
+        var normal = g.OpensInward ? inward : -inward;
+        var face = g.OpensInward ? half : -half;
+        var p0 = start + axis * s;
+        var p1 = start + axis * e;
+
+        if (selected) c.DrawGeometry(SelectFill, null, BandGeometry(p0, p1, half));
+
+        var brush = selected ? SelectBrush : DoorBrush;
+        var thin = new Pen(brush, selected ? 1.8 : 1.2);
+        var leaf = new Pen(brush, (selected ? 3 : 2.5) * _u);
+        var dashed = new Pen(brush, 1, new DashStyle([4, 3], 0));
+
+        // Laterais do vão
+        c.DrawLine(thin, ToScreen(p0 - half), ToScreen(p0 + half));
+        c.DrawLine(thin, ToScreen(p1 - half), ToScreen(p1 + half));
+
+        switch (g.Type)
+        {
+            case GateType.Deslizante:
+                // Folha rente à face da parede; aberta, ocupa o trecho ao lado do vão
+                DrawSlidingLeaf(c, brush, thin, p0 + face, p1 + face, normal, g.SlidesToStart ? -axis : axis, 0.06);
+                break;
+            case GateType.Basculante:
+                // Aberta, a folha fica na horizontal, no alto: a projeção tem a altura do portão
+                c.DrawLine(leaf, ToScreen(p0), ToScreen(p1));
+                c.DrawGeometry(null, dashed, PolygonGeometry([p0, p1, p1 + normal * g.Height, p0 + normal * g.Height]));
+                break;
+            case GateType.Abrir:
+            {
+                var r = width / 2;
+                var center = p0 + axis * r;
+                c.DrawLine(thin, ToScreen(p0), ToScreen(p1));
+                foreach (var hinge in new[] { p0, p1 })
+                {
+                    var (sh, st, sc) = (ToScreen(hinge), ToScreen(hinge + normal * r), ToScreen(center));
+                    var (va, vb) = (st - sh, sc - sh);
+                    var arc = new StreamGeometry();
+                    using (var ctx = arc.Open())
+                    {
+                        ctx.BeginFigure(st, false);
+                        ctx.ArcTo(sc, new Size(r * _scale, r * _scale), 0, false,
+                            va.X * vb.Y - va.Y * vb.X > 0 ? SweepDirection.Clockwise : SweepDirection.CounterClockwise);
+                        ctx.EndFigure(false);
+                    }
+                    c.DrawGeometry(null, dashed, arc);
+                    c.DrawLine(leaf, sh, st);
+                }
+                break;
+            }
+            case GateType.Enrolar:
+            {
+                // Esteira fechada no eixo e caixa do rolo, no alto, junto à face
+                const double box = 0.30;
+                c.DrawLine(leaf, ToScreen(p0), ToScreen(p1));
+                c.DrawGeometry(null, dashed,
+                    PolygonGeometry([p0 + face, p1 + face, p1 + face + normal * box, p0 + face + normal * box]));
+                break;
+            }
+        }
+    }
+
+    private double WindowDepth(Area a, int side) => WallGeometry.OpeningDepth(Plan, a, side);
 
     private void DrawWindow(DrawingContext c, Area a, WallWindow win, bool selected)
     {
@@ -666,14 +761,14 @@ public class FloorPlanCanvas : Control
         c.DrawText(ft, new Point(center.X - ft.Width / 2, center.Y - ft.Height / 2));
     }
 
-    /// <summary>Código da porta (P1, P2…) do lado oposto ao giro da folha.</summary>
-    private void DrawDoorCode(DrawingContext c, Area a, Door d)
+    /// <summary>Código da porta (P1…) ou do portão (PT1…) do lado oposto ao da folha.</summary>
+    private void DrawOpeningCode(DrawingContext c, Area a, IWallOpening d, bool opensInward)
     {
         var code = _schedule?.CodeOf(d);
         if (code == null) return;
         var (start, axis, inward) = WallLine(a, d.SideIndex);
         var (s, e) = OpeningSpan(a, d);
-        var away = d.OpensInward ? -inward : inward;
+        var away = opensInward ? -inward : inward;
         var ft = MakeText(code, 9.5, _print ? DimBrush : DoorBrush, true);
         var dist = WindowDepth(a, d.SideIndex) / 2 * _scale + 3 * _u + TextReach(ft, away);
         var center = ToScreen(start + axis * ((s + e) / 2)) + away * dist;
@@ -994,6 +1089,16 @@ public class FloorPlanCanvas : Control
             FurnitureRenderer.Draw(c, f.Type, f.Width, f.Height, 1 / _scale);
     }
 
+    /// <summary>Fundo do rótulo da área, ou null se ela é pequena demais para ter rótulo.</summary>
+    private Rect? LabelPlateRect(Area a)
+    {
+        var (anchor, radius) = a.LabelAnchor();
+        if (radius * _scale < 15 * _u) return null;
+        var center = ToScreen(anchor);
+        var width = Math.Max(MakeText(a.Name, 13, TextBrush, true).Width, 70 * _u) + 12 * _u;
+        return new Rect(center.X - width / 2, center.Y - 24 * _u, width, (a.IsRectangle ? 48 : 34) * _u);
+    }
+
     private void DrawAreaLabel(DrawingContext c, Area a)
     {
         // O rótulo fica no centro do maior círculo inscrito: sempre dentro, mesmo em formas em L
@@ -1001,10 +1106,7 @@ public class FloorPlanCanvas : Control
         if (radius * _scale < 15 * _u) return;
         var center = ToScreen(anchor);
         var dims = a.IsRectangle ? $"{Fmt(a.ClearWidth)} × {Fmt(a.ClearHeight)}" : null;
-        var titleWidth = MakeText(a.Name, 13, TextBrush, true).Width;
-        var plateH = dims != null ? 48 : 34;
-        var plate = new Rect(center.X - Math.Max(titleWidth, 70) / 2 - 6, center.Y - 24, Math.Max(titleWidth, 70) + 12, plateH);
-        if (!_print) c.DrawRectangle(LabelPlate, null, plate, 4, 4);
+        if (!_print && LabelPlateRect(a) is { } plate) c.DrawRectangle(LabelPlate, null, plate, 4, 4);
         DrawText(c, a.Name, center + new Vector(0, -14 * _u), 13, TextBrush, true);
         DrawText(c, $"A = {Fmt(a.UsefulArea)} m²", center + new Vector(0, 2 * _u), 11, SubTextBrush);
         if (dims != null) DrawText(c, dims, center + new Vector(0, 16 * _u), 10, SubTextBrush);
@@ -1055,6 +1157,9 @@ public class FloorPlanCanvas : Control
             case Passage v when plan.FindAreaOf(v) is { } area && area.IsValidSide(v.SideIndex):
                 DrawPassage(c, area, v, true);
                 break;
+            case Gate g when plan.FindAreaOf(g) is { } area && area.IsValidSide(g.SideIndex):
+                DrawGate(c, area, g, true);
+                break;
         }
     }
 
@@ -1102,9 +1207,10 @@ public class FloorPlanCanvas : Control
         var tolerance = 6 / _scale;
         var areas = Shapes(plan).Reverse().ToList();
 
-        // Janelas e vãos: faixa da espessura da parede
+        // Janelas, vãos, portões e portas de correr: faixa da espessura da parede
         foreach (var a in areas)
-        foreach (var o in a.Windows.Cast<IWallOpening>().Concat(a.Passages).Where(o => a.IsValidSide(o.SideIndex)))
+        foreach (var o in a.Windows.Cast<IWallOpening>().Concat(a.Passages).Concat(a.Gates)
+                     .Concat(a.Doors.Where(d => !d.IsSwing)).Where(o => a.IsValidSide(o.SideIndex)))
         {
             var (start, axis, inward) = WallLine(a, o.SideIndex);
             var (s, e) = OpeningSpan(a, o);
@@ -1112,9 +1218,9 @@ public class FloorPlanCanvas : Control
             if (InBand(w, start, axis, inward, s, e, -half, half, tolerance)) return o;
         }
 
-        // Portas: área de giro da folha
+        // Portas de giro: área de giro da folha
         foreach (var a in areas)
-        foreach (var d in a.Doors.Where(d => a.IsValidSide(d.SideIndex)))
+        foreach (var d in a.Doors.Where(d => d.IsSwing && a.IsValidSide(d.SideIndex)))
         {
             var (start, axis, inward) = WallLine(a, d.SideIndex);
             var (s, e) = OpeningSpan(a, d);
@@ -1423,6 +1529,7 @@ public class FloorPlanCanvas : Control
         {
             if (Polygon.Distance(p, _startScreen) < DragThreshold) return;
             _dragStarted = true;
+            IsDragging = true;
         }
 
         switch (_mode)
@@ -1632,6 +1739,7 @@ public class FloorPlanCanvas : Control
         _dragStarted = false;
         _carried.Clear();
         _guides.Clear();
+        IsDragging = false;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
